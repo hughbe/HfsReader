@@ -433,6 +433,22 @@ public class ValidationTests
     }
 
     [Fact]
+    public void HfsCatalogKey_DataOneByteShortOfKeySize_ThrowsInvalidDataException()
+    {
+        // KeySize of 10 needs 11 bytes with the size byte, but only 10 are given.
+        var data = CreateCatalogKeyData(2, "Disk"u8)[..^1];
+        Assert.Throws<InvalidDataException>(() => new HfsCatalogKey(data, out _));
+    }
+
+    [Fact]
+    public void HfsCatalogKey_KeySizeAbove127_ThrowsInvalidDataException()
+    {
+        var data = new byte[256];
+        data[0] = 0x80;
+        Assert.Throws<InvalidDataException>(() => new HfsCatalogKey(data, out _));
+    }
+
+    [Fact]
     public void HfsCatalogKey_ZeroKeySize_DoesNotThrow()
     {
         // KeySize of 0 means empty key - should not throw

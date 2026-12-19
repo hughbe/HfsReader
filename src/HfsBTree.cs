@@ -28,8 +28,13 @@ public class HfsBTree<TKey, TComparison>
 
     private readonly byte[] _blockBuffer;
     /// <summary>
-    /// Gets the buffer containing the current block's data.
+    /// Gets the buffer holding the node that <see cref="GetNode(uint)"/> or <see cref="RootNode"/> read last.
     /// </summary>
+    /// <remarks>
+    /// Reading another node with <see cref="GetNode(uint)"/> overwrites the buffer. To read a node's records while
+    /// reading other nodes, such as when walking the tree, read each node into a buffer of its own with
+    /// <see cref="GetNode(uint, Span{byte})"/>.
+    /// </remarks>
     public Span<byte> BlockBuffer => _blockBuffer;
 
     /// <summary>
@@ -97,21 +102,38 @@ public class HfsBTree<TKey, TComparison>
     }
 
     /// <summary>
-    /// Gets the node at the specified index in the B-tree.
+    /// Reads the node at the specified index in the B-tree into <see cref="BlockBuffer"/>.
     /// </summary>
     /// <param name="nodeIndex">The index of the node to retrieve.</param>
+    /// <returns>The <see cref="BTNode"/> at the specified index. Its records are in <see cref="BlockBuffer"/> until
+    /// the next node is read.</returns>
+    public BTNode GetNode(uint nodeIndex) => GetNode(nodeIndex, _blockBuffer);
+
+    /// <summary>
+    /// Reads the node at the specified index in the B-tree into the given buffer.
+    /// </summary>
+    /// <param name="nodeIndex">The index of the node to retrieve.</param>
+    /// <param name="destination">The buffer to read the node into, at least <see cref="BTHeaderRec.NodeSize"/>
+    /// bytes. The node's records are read from it.</param>
     /// <returns>The <see cref="BTNode"/> at the specified index.</returns>
-    public BTNode GetNode(uint nodeIndex)
+    /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is shorter than a node.</exception>
+    public BTNode GetNode(uint nodeIndex, Span<byte> destination)
     {
+        if (destination.Length < _nodeSize)
+        {
+            throw new ArgumentException($"The buffer must be at least {_nodeSize} bytes, the size of a node.", nameof(destination));
+        }
+
+        destination = destination[.._nodeSize];
         var offset = GetNodeFileOffset(nodeIndex);
         _stream.Seek(offset, SeekOrigin.Begin);
 
-        if (_stream.Read(_blockBuffer) != _blockBuffer.Length)
+        if (_stream.Read(destination) != destination.Length)
         {
             throw new InvalidDataException("Unable to read B-tree node.");
         }
 
-        return new BTNode(nodeIndex, _blockBuffer);
+        return new BTNode(nodeIndex, destination);
     }
 
     /// <summary>
@@ -208,12 +230,16 @@ public class HfsBTree<TKey, TComparison>
     public override string ToString()
     {
         var sb = new StringBuilder();
-        DumpNodeStructure(RootNode, 0, sb);
+        DumpNodeStructure(Header.RootNodeNumber, 0, sb);
         return sb.ToString();
     }
 
-    private void DumpNodeStructure(BTNode node, int level, StringBuilder sb)
+    // Each node is read into a buffer of its own, so reading its children leaves its records in place.
+    private void DumpNodeStructure(uint nodeIndex, int level, StringBuilder sb)
     {
+        var buffer = new byte[_nodeSize];
+        var node = GetNode(nodeIndex, buffer);
+
         sb.AppendLine($"{new string(' ', level * 2)}Node {node.NodeIndex} (Level {node.Descriptor.Level}, Type {node.Descriptor.Kind}, Records {node.Descriptor.RecordCount})");
         
         if (node.Descriptor.Kind == BTNodeKind.Index)
@@ -221,13 +247,12 @@ public class HfsBTree<TKey, TComparison>
             for (int i = 0; i < node.Descriptor.RecordCount; i++)
             {
                 var recordOffset = node.RecordOffsets[i];
-                var indexKey = TKey.Create(BlockBuffer.Slice(recordOffset.Offset, recordOffset.Size), out int bytesRead);
-                var childNodeIndex = BinaryPrimitives.ReadUInt32BigEndian(BlockBuffer[(recordOffset.Offset + bytesRead)..]);
+                var indexKey = TKey.Create(buffer.AsSpan(recordOffset.Offset, recordOffset.Size), out int bytesRead);
+                var childNodeIndex = BinaryPrimitives.ReadUInt32BigEndian(buffer.AsSpan(recordOffset.Offset + bytesRead));
 
                 sb.AppendLine($"{new string(' ', (level + 1) * 2)}Index Key: {indexKey}, Child Node: {childNodeIndex}");
-                
-                var childNode = GetNode(childNodeIndex);
-                DumpNodeStructure(childNode, level + 2, sb);
+
+                DumpNodeStructure(childNodeIndex, level + 2, sb);
             }
         }
         else if (node.Descriptor.Kind == BTNodeKind.Leaf)
@@ -235,7 +260,7 @@ public class HfsBTree<TKey, TComparison>
             for (int i = 0; i < node.Descriptor.RecordCount; i++)
             {
                 var recordOffset = node.RecordOffsets[i];
-                var leafKey = TKey.Create(BlockBuffer.Slice(recordOffset.Offset, recordOffset.Size), out int bytesRead);
+                var leafKey = TKey.Create(buffer.AsSpan(recordOffset.Offset, recordOffset.Size), out _);
 
                 sb.AppendLine($"{new string(' ', (level + 1) * 2)}Leaf Key: {leafKey}");
             }

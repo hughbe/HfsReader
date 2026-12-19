@@ -15,6 +15,11 @@ public struct HfsBootBlockHeader
     public const int Size = 148;
 
     /// <summary>
+    /// The signature boot blocks start with: <c>LK</c>.
+    /// </summary>
+    public const ushort ExpectedSignature = 0x4C4B;
+
+    /// <summary>
     /// Gets the boot block signature.
     /// </summary>
     public ushort Signature { get; }
@@ -125,7 +130,7 @@ public struct HfsBootBlockHeader
         // The boot block signature
         Signature = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
         offset += 2;
-        if (Signature != 0x4C4B) // 'LK' in big-endian
+        if (Signature != ExpectedSignature)
         {
             throw new InvalidDataException("Invalid DSK signature.");
         }

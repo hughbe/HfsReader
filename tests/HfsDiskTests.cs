@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using ApplePartitionMapReader;
 
@@ -6,6 +7,96 @@ namespace HfsReader.Tests;
 
 public class HfsDiskTests
 {
+    #region Catalog Tree Tests
+
+    [Theory]
+    [InlineData("hfs.dsk")]
+    [InlineData("System753.dsk")]
+    [InlineData("Microsoft Excel 1.03.dsk")]
+    [InlineData("100MB.dsk")]
+    public void CatalogTree_WalkFromRoot_ReadsEveryLeafRecordInOrder(string diskName)
+    {
+        // Walk the tree as the dumper's dump-tree does: each index record's child is read before the next record.
+        using var stream = File.OpenRead(Path.Combine("Samples", diskName));
+        var tree = new HfsDisk(stream).Volumes[0].CatalogTree;
+        var keys = new List<(uint ParentIdentifier, string Name)>();
+
+        WalkCatalogNode(tree, tree.Header.RootNodeNumber, keys);
+
+        Assert.Equal((int)tree.Header.LeafRecords, keys.Count);
+        for (int i = 1; i < keys.Count; i++)
+        {
+            Assert.True(keys[i - 1].ParentIdentifier <= keys[i].ParentIdentifier, $"Leaf record {i} is out of order.");
+        }
+
+        // ToString walks the tree the same way.
+        Assert.Contains("Leaf Key", tree.ToString());
+    }
+
+    [Fact]
+    public void CatalogTree_GetNodeIntoShortBuffer_ThrowsArgumentException()
+    {
+        using var stream = File.OpenRead(Path.Combine("Samples", "hfs.dsk"));
+        var tree = new HfsDisk(stream).Volumes[0].CatalogTree;
+        var buffer = new byte[tree.Header.NodeSize - 1];
+        Assert.Throws<ArgumentException>("destination", () => tree.GetNode(tree.Header.RootNodeNumber, buffer));
+    }
+
+    private static void WalkCatalogNode(HfsBTree<HfsCatalogKey, HfsCatalogKeyComparison> tree, uint nodeIndex, List<(uint ParentIdentifier, string Name)> keys)
+    {
+        var buffer = new byte[tree.Header.NodeSize];
+        var node = tree.GetNode(nodeIndex, buffer);
+        for (int i = 0; i < node.Descriptor.RecordCount; i++)
+        {
+            var recordOffset = node.RecordOffsets[i];
+            var key = new HfsCatalogKey(buffer.AsSpan(recordOffset.Offset, recordOffset.Size), out int bytesRead);
+            if (node.Descriptor.Kind == BTNodeKind.Index)
+            {
+                WalkCatalogNode(tree, BinaryPrimitives.ReadUInt32BigEndian(buffer.AsSpan(recordOffset.Offset + bytesRead)), keys);
+            }
+            else
+            {
+                Assert.Equal(BTNodeKind.Leaf, node.Descriptor.Kind);
+                keys.Add((key.ParentIdentifier, key.Name.ToString()));
+            }
+        }
+    }
+
+    #endregion
+
+    #region Boot Block Tests
+
+    [Fact]
+    public void BootBlock_BootableDisk_ReadsHeader()
+    {
+        using var stream = File.OpenRead(Path.Combine("Samples", "Microsoft Excel 1.03.dsk"));
+        var bootBlock = new HfsDisk(stream).Volumes[0].BootBlock;
+
+        Assert.NotNull(bootBlock);
+        var header = bootBlock.Value;
+        Assert.Equal(HfsBootBlockHeader.ExpectedSignature, header.Signature);
+        Assert.Equal(0x60000086u, header.EntryPoint);
+        Assert.Equal(0x12, header.Version);
+        Assert.Equal("System", header.SystemFilename);
+        Assert.Equal("Finder", header.ShellFilename);
+        Assert.Equal("Macsbug", header.Debugger1Filename);
+        Assert.Equal("Disassembler", header.Debugger2Filename);
+        Assert.Equal("StartUpScreen", header.StartupScreenName);
+        Assert.Equal("Finder", header.StartupProgramName);
+        Assert.Equal("Clipboard File", header.ScrapFilename);
+        Assert.Equal(10, header.InitialFCBCount);
+        Assert.Equal(20, header.MaxEventQueueElements);
+    }
+
+    [Fact]
+    public void BootBlock_DiskThatCannotStartUp_IsNull()
+    {
+        using var stream = File.OpenRead(Path.Combine("Samples", "dropstuff_40.dsk"));
+        Assert.Null(new HfsDisk(stream).Volumes[0].BootBlock);
+    }
+
+    #endregion
+
     #region Disk Loading Tests
 
     [Theory]

@@ -261,8 +261,7 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
         var tree = new Tree("[bold green]Catalog B-Tree Structure[/]");
         try
         {
-            var rootNode = volume.CatalogTree.RootNode;
-            AddCatalogNodeToTree(volume, tree, rootNode, 0, maxDepth);
+            AddCatalogNodeToTree(volume, tree, volume.CatalogTree.Header.RootNodeNumber, 0, maxDepth);
         }
         catch (Exception ex)
         {
@@ -272,8 +271,12 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
         AnsiConsole.Write(tree);
     }
 
-    private static void AddCatalogNodeToTree(HfsVolume volume, IHasTreeNodes parent, BTNode node, int currentDepth, int? maxDepth)
+    // Each node is read into a buffer of its own, so reading its children leaves its records in place.
+    private static void AddCatalogNodeToTree(HfsVolume volume, IHasTreeNodes parent, uint nodeIndex, int currentDepth, int? maxDepth)
     {
+        var buffer = new byte[volume.CatalogTree.Header.NodeSize];
+        var node = volume.CatalogTree.GetNode(nodeIndex, buffer);
+
         var nodeKindColor = node.Descriptor.Kind switch
         {
             BTNodeKind.Leaf => "green",
@@ -302,7 +305,7 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
                 try
                 {
                     var recordOffset = node.RecordOffsets[i];
-                    var indexKey = new HfsCatalogKey(volume.CatalogTree.BlockBuffer.Slice(recordOffset.Offset, recordOffset.Size), out int bytesRead);
+                    var indexKey = new HfsCatalogKey(buffer.AsSpan(recordOffset.Offset, recordOffset.Size), out int bytesRead);
 
                     // Skip empty/uninitialized records
                     if (indexKey.KeySize == 0)
@@ -310,13 +313,12 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
                         continue;
                     }
 
-                    var childNodeIndex = BinaryPrimitives.ReadUInt32BigEndian(volume.CatalogTree.BlockBuffer[(recordOffset.Offset + bytesRead)..]);
+                    var childNodeIndex = BinaryPrimitives.ReadUInt32BigEndian(buffer.AsSpan(recordOffset.Offset + bytesRead));
 
                     var keyLabel = $"[cyan]Key:[/] ParentID={indexKey.ParentIdentifier}, Name=\"{EscapeMarkup(indexKey.Name)}\" → [bold]Node {childNodeIndex}[/]";
                     var keyNode = nodeTree.AddNode(keyLabel);
 
-                    var childNode = volume.CatalogTree.GetNode(childNodeIndex);
-                    AddCatalogNodeToTree(volume, keyNode, childNode, currentDepth + 1, maxDepth);
+                    AddCatalogNodeToTree(volume, keyNode, childNodeIndex, currentDepth + 1, maxDepth);
                 }
                 catch (Exception ex)
                 {
@@ -331,7 +333,7 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
                 try
                 {
                     var recordOffset = node.RecordOffsets[i];
-                    var leafKey = new HfsCatalogKey(volume.CatalogTree.BlockBuffer.Slice(recordOffset.Offset, recordOffset.Size), out int bytesRead);
+                    var leafKey = new HfsCatalogKey(buffer.AsSpan(recordOffset.Offset, recordOffset.Size), out int bytesRead);
 
                     // Skip empty/uninitialized records
                     if (leafKey.KeySize == 0)
@@ -345,7 +347,7 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
                         dataOffset += 1;
                     }
 
-                    var recordType = (HfsCatalogDataRecordType)BinaryPrimitives.ReadUInt16BigEndian(volume.CatalogTree.BlockBuffer[dataOffset..]);
+                    var recordType = (HfsCatalogDataRecordType)BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(dataOffset));
                     var typeIcon = recordType switch
                     {
                         HfsCatalogDataRecordType.Folder => "📁",
@@ -405,8 +407,7 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
         var tree = new Tree("[bold green]Extents Overflow B-Tree Structure[/]");
         try
         {
-            var rootNode = volume.ExtentsOverflowTree.RootNode;
-            AddExtentsNodeToTree(volume, tree, rootNode, 0, maxDepth);
+            AddExtentsNodeToTree(volume.ExtentsOverflowTree, tree, volume.ExtentsOverflowTree.Header.RootNodeNumber, 0, maxDepth);
         }
         catch (Exception ex)
         {
@@ -416,8 +417,12 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
         AnsiConsole.Write(tree);
     }
 
-    private static void AddExtentsNodeToTree(HfsVolume volume, IHasTreeNodes parent, BTNode node, int currentDepth, int? maxDepth)
+    // Each node is read into a buffer of its own, so reading its children leaves its records in place.
+    private static void AddExtentsNodeToTree(HfsBTree<HfsExtentsKey, HfsExtentsKeyComparison> extentsTree, IHasTreeNodes parent, uint nodeIndex, int currentDepth, int? maxDepth)
     {
+        var buffer = new byte[extentsTree.Header.NodeSize];
+        var node = extentsTree.GetNode(nodeIndex, buffer);
+
         var nodeTypeColor = node.Descriptor.Kind switch
         {
             BTNodeKind.Leaf => "green",
@@ -446,15 +451,14 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
                 try
                 {
                     var recordOffset = node.RecordOffsets[i];
-                    var indexKey = new HfsExtentsKey(volume.ExtentsOverflowTree!.BlockBuffer.Slice(recordOffset.Offset, HfsExtentsKey.Size));
-                    var childNodeIndex = BinaryPrimitives.ReadUInt32BigEndian(volume.ExtentsOverflowTree.BlockBuffer[(recordOffset.Offset + HfsExtentsKey.Size)..]);
+                    var indexKey = new HfsExtentsKey(buffer.AsSpan(recordOffset.Offset, HfsExtentsKey.Size));
+                    var childNodeIndex = BinaryPrimitives.ReadUInt32BigEndian(buffer.AsSpan(recordOffset.Offset + HfsExtentsKey.Size));
 
                     var forkLabel = indexKey.ForkType == HfsForkType.DataFork ? "Data" : "Resource";
                     var keyLabel = $"[cyan]Key:[/] FileID={indexKey.FileID}, Fork={forkLabel}, StartBlock={indexKey.StartBlock} → [bold]Node {childNodeIndex}[/]";
                     var keyNode = nodeTree.AddNode(keyLabel);
 
-                    var childNode = volume.ExtentsOverflowTree.GetNode(childNodeIndex);
-                    AddExtentsNodeToTree(volume, keyNode, childNode, currentDepth + 1, maxDepth);
+                    AddExtentsNodeToTree(extentsTree, keyNode, childNodeIndex, currentDepth + 1, maxDepth);
                 }
                 catch (Exception ex)
                 {
@@ -469,7 +473,7 @@ sealed class DumpTreeCommand : AsyncCommand<DumpTreeSettings>
                 try
                 {
                     var recordOffset = node.RecordOffsets[i];
-                    var leafKey = new HfsExtentsKey(volume.ExtentsOverflowTree!.BlockBuffer.Slice(recordOffset.Offset, HfsExtentsKey.Size));
+                    var leafKey = new HfsExtentsKey(buffer.AsSpan(recordOffset.Offset, HfsExtentsKey.Size));
 
                     var forkIcon = leafKey.ForkType == HfsForkType.DataFork ? "💾" : "📦";
                     var forkLabel = leafKey.ForkType == HfsForkType.DataFork ? "Data" : "Resource";
