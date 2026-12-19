@@ -100,6 +100,37 @@ public class HfsDiskTests
         Assert.Throws<InvalidDataException>(() => new HfsDisk(stream));
     }
 
+    [Theory]
+    [InlineData("Excel 1.03/Excel Program.image", 16)]
+    [InlineData("Excel 2.2a/Help & Examples.image", 46)]
+    public void RootContents_ListingFoldersWhileEnumerating_FindsEveryFile(string imageName, int expectedFiles)
+    {
+        // The images are Disk Copy 4.2 images: an 84-byte header, then the disk.
+        const int DiskCopyHeaderSize = 84;
+        byte[] image = File.ReadAllBytes(Path.Combine("Samples", imageName));
+        var disk = new HfsDisk(new MemoryStream(image, DiskCopyHeaderSize, image.Length - DiskCopyHeaderSize));
+        var volume = Assert.Single(disk.Volumes);
+
+        // Each folder is listed while the folder that holds it is still being enumerated.
+        int CountFiles(IEnumerable<HfsNode> nodes)
+        {
+            int files = 0;
+            foreach (var node in nodes)
+            {
+                files += node switch
+                {
+                    HfsFile => 1,
+                    HfsDirectory directory => CountFiles(volume.ContentsOfDirectory(directory)),
+                    _ => 0
+                };
+            }
+
+            return files;
+        }
+
+        Assert.Equal(expectedFiles, CountFiles(volume.RootContents()));
+    }
+
     private void PrintNode(HfsVolume volume, HfsNode node, string indent = "")
     {
         if (node is HfsDirectory directory)
