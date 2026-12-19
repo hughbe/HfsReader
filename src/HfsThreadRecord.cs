@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Text;
+using MacOSRoman;
 
 namespace HfsReader;
 
@@ -82,9 +82,9 @@ public struct HfsThreadRecord
         NameLength = data[offset];
         offset += 1;
 
-        // Name string ASCII string
+        // Name string, in Mac OS Roman
         // Contains the name of the associated file or directory
-        Name = Encoding.ASCII.GetString(data.Slice(offset, NameLength));
+        Name = MacRoman.GetString(data.Slice(offset, NameLength));
         offset += NameLength;
 
         Debug.Assert(offset == MinSize + NameLength);

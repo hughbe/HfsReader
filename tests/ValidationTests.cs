@@ -514,6 +514,33 @@ public class ValidationTests
     }
 
     [Fact]
+    public void String31_MacRomanName_DecodesTheSameEverywhere()
+    {
+        // "AppleScript™", with the trade mark sign as Mac OS Roman byte 0xAA.
+        var name = new String31([.. "AppleScript"u8, 0xAA]);
+
+        Assert.Equal("AppleScript™", name.ToString());
+        Span<char> chars = stackalloc char[String31.Size];
+        Assert.True(name.TryFormat(chars, out int written));
+        Assert.Equal("AppleScript™", chars[..written].ToString());
+        Assert.True(name.Equals("AppleScript™"));
+        Assert.False(name.Equals("AppleScript\u00AA"));
+    }
+
+    [Fact]
+    public void String16_MacRomanName_DecodesTheSameEverywhere()
+    {
+        // A Pascal string "Cafés", with é as Mac OS Roman byte 0x8E.
+        var name = new String16([5, .. "Caf"u8, 0x8E, (byte)'s']);
+
+        Assert.Equal("Cafés", name.ToString());
+        Span<char> chars = stackalloc char[String16.Size];
+        Assert.True(name.TryFormat(chars, out int written));
+        Assert.Equal("Cafés", chars[..written].ToString());
+        Assert.True(name.Equals("Cafés"));
+    }
+
+    [Fact]
     public void String31_DataTooLong_ThrowsArgumentException()
     {
         var data = new byte[String31.Size + 1];
