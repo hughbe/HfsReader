@@ -103,7 +103,7 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
             return parentComparison;
         }
 
-        return Name.CompareTo(other.Name);
+        return HfsNameComparer.Instance.Compare(Name, other.Name);
     }
 
     /// <inheritdoc/>
