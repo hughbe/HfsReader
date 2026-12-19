@@ -9,13 +9,6 @@ public class HfsDiskTests
     #region Disk Loading Tests
 
     [Theory]
-    [InlineData("macintoshrepository.org/24254-mactech-vol-1-12-1-17/01-Toast 5.0.2 HFS Optimizer.img")]
-    [InlineData("archive.org/details/cdrom-golden-orchard-12/03-GO-Main.img")]
-    [InlineData("archive.org/details/cdrom-golden-orchard-12/05-GO-Misc16bit.img")]
-    [InlineData("archive.org/details/cdrom-golden-orchard-12/06-GO-Programming.img")]
-    [InlineData("archive.org/details/cdrom-golden-orchard-12/07-GO-Disks.img")]
-    [InlineData("archive.org/details/cdrom-golden-orchard-12/08-GO-Applications.img")]
-    [InlineData("archive.org/details/cdrom-golden-orchard-12/09-GO-G.S..img")]
     [InlineData("hfs.dsk")]
     [InlineData("Apple II Setup.dsk")]
     [InlineData("Microsoft Excel 1.03.dsk")]
@@ -49,6 +42,27 @@ public class HfsDiskTests
     [InlineData("Excel 5.0/Excel v5.0 (Disk 12) Install 12 (065-096-763).dsk")]
     [InlineData("Excel 5.0/Excel v5.0 (Disk 13) Install 13 (065-096-764).dsk")]
     public void Ctor_Stream(string diskName)
+    {
+        ReadAndExport(diskName);
+    }
+
+    // CD images of 74 MB to 515 MB, kept in Git LFS. CI checks out without LFS and leaves these out with
+    // --filter "Samples!=Large".
+    [Theory]
+    [Trait("Samples", "Large")]
+    [InlineData("macintoshrepository.org/24254-mactech-vol-1-12-1-17/01-Toast 5.0.2 HFS Optimizer.img")]
+    [InlineData("archive.org/details/cdrom-golden-orchard-12/03-GO-Main.img")]
+    [InlineData("archive.org/details/cdrom-golden-orchard-12/05-GO-Misc16bit.img")]
+    [InlineData("archive.org/details/cdrom-golden-orchard-12/06-GO-Programming.img")]
+    [InlineData("archive.org/details/cdrom-golden-orchard-12/07-GO-Disks.img")]
+    [InlineData("archive.org/details/cdrom-golden-orchard-12/08-GO-Applications.img")]
+    [InlineData("archive.org/details/cdrom-golden-orchard-12/09-GO-G.S..img")]
+    public void Ctor_Stream_LargeImage(string diskName)
+    {
+        ReadAndExport(diskName);
+    }
+
+    private void ReadAndExport(string diskName)
     {
         var filePath = Path.Combine("Samples", diskName);
         using var stream = File.OpenRead(filePath);
