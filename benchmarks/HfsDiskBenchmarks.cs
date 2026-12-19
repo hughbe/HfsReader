@@ -74,28 +74,28 @@ public class HfsDiskBenchmarks
     }
 
     [Benchmark]
-    public int EnumerateRootContents_AccessNameString31()
+    public int EnumerateRootContents_AccessName()
     {
-        // Benchmark enumerating and accessing NameString31 (zero allocation)
+        // Benchmark enumerating and accessing the Str31 name (zero allocation)
         int count = 0;
         foreach (var node in _volume.RootContents())
         {
-            // Access NameString31 property - this is zero allocation
-            var length = node.NameString31.Length;
+            // Reading the Str31 name's length doesn't allocate
+            var length = node.Name.Length;
             count += length > 0 ? 1 : 0;
         }
         return count;
     }
 
     [Benchmark]
-    public int EnumerateRootContents_AccessNameString()
+    public int EnumerateRootContents_DecodeName()
     {
-        // Benchmark enumerating and accessing Name property (allocates string)
+        // Benchmark enumerating and decoding each name (allocates a string)
         int count = 0;
         foreach (var node in _volume.RootContents())
         {
-            // Access Name property - this allocates a string
-            var name = node.Name;
+            // Decoding the name allocates a string
+            var name = node.Name.ToString();
             count += name.Length > 0 ? 1 : 0;
         }
         return count;
@@ -115,9 +115,9 @@ public class HfsDiskBenchmarks
         foreach (var node in _volume.RootContents())
         {
             // Use zero-allocation Equals
-            if (node.NameString31.Equals("Desktop".AsSpan()) || 
-                node.NameString31.Equals("System Folder".AsSpan()) ||
-                node.NameString31.Equals("Microsoft Excel".AsSpan()))
+            if (node.Name.Equals("Desktop".AsSpan()) ||
+                node.Name.Equals("System Folder".AsSpan()) ||
+                node.Name.Equals("Microsoft Excel".AsSpan()))
             {
                 return true;
             }

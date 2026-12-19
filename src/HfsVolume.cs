@@ -12,9 +12,10 @@ public class HfsVolume
     private readonly int _streamStartOffset;
 
     /// <summary>
-    /// Gets the boot block header of the HFS volume.
+    /// Gets the boot block header of the HFS volume, or <see langword="null"/> when the volume's boot blocks don't
+    /// start with the signature <c>LK</c>, as on a volume that can't start up a Mac.
     /// </summary>
-    public HfsBootBlockHeader BootBlock { get; }
+    public HfsBootBlockHeader? BootBlock { get; }
 
     /// <summary>
     /// Gets the master directory block of the HFS volume.
@@ -41,12 +42,29 @@ public class HfsVolume
         _stream = stream;
         _streamStartOffset = volumeStartOffset;
 
-        // The first two blocks are the boot block - they can be skipped
-        // for our purposes.
-        stream.Seek(_streamStartOffset + 1024, SeekOrigin.Begin);
+        // The first two blocks are the boot blocks, which start with a header when the volume can start up a Mac.
+        Span<byte> blockBuffer = stackalloc byte[512];
+        stream.Seek(_streamStartOffset, SeekOrigin.Begin);
+        if (stream.ReadAtLeast(blockBuffer, blockBuffer.Length, throwOnEndOfStream: false) != blockBuffer.Length)
+        {
+            throw new InvalidDataException("Unable to read the HFS boot blocks.");
+        }
+
+        // The files can be read without the boot blocks, so a header that does not parse leaves BootBlock null
+        // instead of refusing the volume.
+        if (BinaryPrimitives.ReadUInt16BigEndian(blockBuffer) == HfsBootBlockHeader.ExpectedSignature)
+        {
+            try
+            {
+                BootBlock = new HfsBootBlockHeader(blockBuffer[..HfsBootBlockHeader.Size]);
+            }
+            catch (InvalidDataException)
+            {
+            }
+        }
 
         // The next block is the master directory block.
-        Span<byte> blockBuffer = stackalloc byte[512];
+        stream.Seek(_streamStartOffset + 1024, SeekOrigin.Begin);
         if (stream.Read(blockBuffer) != blockBuffer.Length)
         {
             throw new InvalidDataException("Unable to read DSK master directory block.");
@@ -85,7 +103,7 @@ public class HfsVolume
     // the folder in full before handing it out.
     private IEnumerable<HfsNode> ContentsOfDirectory(uint parentIdentifier)
     {
-        var comparison = new HfsCatalogKeyComparison(parentIdentifier, string.Empty);
+        var comparison = new HfsCatalogKeyComparison(parentIdentifier, default);
         var currentNode = CatalogTree.FindFirstMatchingLeafNode(comparison);
         while (currentNode != null)
         {

@@ -3,7 +3,7 @@ using BenchmarkDotNet.Attributes;
 namespace HfsReader.Benchmarks;
 
 /// <summary>
-/// Benchmarks for parsing HfsBootBlockHeader with String16 vs allocating strings.
+/// Benchmarks for parsing HfsBootBlockHeader with its Str15 file names.
 /// </summary>
 [MemoryDiagnoser]
 [SimpleJob]

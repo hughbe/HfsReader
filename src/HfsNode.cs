@@ -1,4 +1,4 @@
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -13,18 +13,10 @@ public abstract class HfsNode
     public uint ParentIdentifier { get; }
 
     /// <summary>
-    /// Gets the name of the node as a fixed-size string (zero-allocation access).
+    /// Gets the name of the node: up to 31 bytes of Mac OS Roman text. Reading, comparing and hashing it don't
+    /// allocate; <see cref="Str31.ToString()"/> or the conversion to <see cref="string"/> decodes it.
     /// </summary>
-    public String31 NameString31 { get; }
-
-    /// <summary>
-    /// Gets the name of the node as a string.
-    /// </summary>
-    /// <remarks>
-    /// This property allocates a new string on each access. For performance-critical
-    /// code, use <see cref="NameString31"/> instead.
-    /// </remarks>
-    public string Name => NameString31.ToString();
+    public Str31 Name { get; }
 
     /// <summary>
     /// Gets the unique identifier for this node.
@@ -36,9 +28,9 @@ public abstract class HfsNode
     /// </summary>
     /// <param name="parentIdentifier">The identifier of the parent node.</param>
     /// <param name="name">The name of the node.</param>
-    public HfsNode(uint parentIdentifier, String31 name)
+    public HfsNode(uint parentIdentifier, Str31 name)
     {
         ParentIdentifier = parentIdentifier;
-        NameString31 = name;
+        Name = name;
     }
 }

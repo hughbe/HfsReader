@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -13,6 +13,11 @@ public struct HfsBootBlockHeader
     /// The size of the boot block header in bytes.
     /// </summary>
     public const int Size = 148;
+
+    /// <summary>
+    /// The signature boot blocks start with: <c>LK</c>.
+    /// </summary>
+    public const ushort ExpectedSignature = 0x4C4B;
 
     /// <summary>
     /// Gets the boot block signature.
@@ -37,37 +42,37 @@ public struct HfsBootBlockHeader
     /// <summary>
     /// Gets the system filename.
     /// </summary>
-    public String16 SystemFilename { get; }
+    public Str15 SystemFilename { get; }
 
     /// <summary>
     /// Gets the shell or Finder filename.
     /// </summary>
-    public String16 ShellFilename { get; }
+    public Str15 ShellFilename { get; }
 
     /// <summary>
     /// Gets the Debugger 1 filename.
     /// </summary>
-    public String16 Debugger1Filename { get; }
+    public Str15 Debugger1Filename { get; }
 
     /// <summary>
     /// Gets the Debugger 2 filename.
     /// </summary>
-    public String16 Debugger2Filename { get; }
+    public Str15 Debugger2Filename { get; }
 
     /// <summary>
     /// Gets the name of the startup screen.
     /// </summary>
-    public String16 StartupScreenName { get; }
+    public Str15 StartupScreenName { get; }
 
     /// <summary>
     /// Gets the name of the startup program.
     /// </summary>
-    public String16 StartupProgramName { get; }
+    public Str15 StartupProgramName { get; }
 
     /// <summary>
     /// Gets the scrap filename.
     /// </summary>
-    public String16 ScrapFilename { get; }
+    public Str15 ScrapFilename { get; }
 
     /// <summary>
     /// Gets the initial number of allocated file control blocks (FCBs).
@@ -125,7 +130,7 @@ public struct HfsBootBlockHeader
         // The boot block signature
         Signature = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
         offset += 2;
-        if (Signature != 0x4C4B) // 'LK' in big-endian
+        if (Signature != ExpectedSignature)
         {
             throw new InvalidDataException("Invalid DSK signature.");
         }
@@ -143,38 +148,38 @@ public struct HfsBootBlockHeader
         offset += 2;
 
         // System filename ASCII string
-        SystemFilename = new String16(data.Slice(offset, 16));
-        offset += 16;
+        SystemFilename = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // Shell or Finder filename
         // ASCII string typically "Finder"
-        ShellFilename = new String16(data.Slice(offset, 16));
-        offset += 16;
+        ShellFilename = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // Debugger 1 filename
         // ASCII string typically "Macsbug"
-        Debugger1Filename = new String16(data.Slice(offset, 16));
-        offset += 16;
+        Debugger1Filename = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // Debugger 2 filename
         // ASCII string typically "Disassembler"
-        Debugger2Filename = new String16(data.Slice(offset, 16));
-        offset += 16;
+        Debugger2Filename = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // The name of the startup screen
         // ASCII string typically "StartUpScreen"
-        StartupScreenName = new String16(data.Slice(offset, 16));
-        offset += 16;
+        StartupScreenName = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // The name of the startup program
         // ASCII string typically "Finder"
-        StartupProgramName = new String16(data.Slice(offset, 16));
-        offset += 16;
+        StartupProgramName = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // The scrap filename
         // ASCII string typically "Clipboard"
-        ScrapFilename = new String16(data.Slice(offset, 16));
-        offset += 16;
+        ScrapFilename = ReadName(data[offset..]);
+        offset += Str15.Size;
 
         // The (initial) number of allocated file control blocks (FCBs)
         InitialFCBCount = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
@@ -215,5 +220,16 @@ public struct HfsBootBlockHeader
         offset += 4;
 
         Debug.Assert(offset == data.Length, "Did not read the expected number of bytes for HfsBootBlockHeader.");
+    }
+
+    // Reads one of the boot block's 16-byte file names: a length byte of at most 15, then the text.
+    private static Str15 ReadName(ReadOnlySpan<byte> data)
+    {
+        if (data[0] > Str15.Capacity)
+        {
+            throw new InvalidDataException($"A boot block file name's length byte is {data[0]}, more than the {Str15.Capacity} bytes it can hold.");
+        }
+
+        return new Str15(data[..Str15.Size]);
     }
 }

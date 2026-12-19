@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -12,7 +12,7 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
     /// <summary>
     /// Gets the size of the key data.
     /// </summary>
-    public sbyte KeySize { get; }
+    public byte KeySize { get; }
 
     /// <summary>
     /// Gets the reserved byte in the key.
@@ -27,14 +27,16 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
     /// <summary>
     /// Gets the name associated with this key.
     /// </summary>
-    public String31 Name { get; }
+    public Str31 Name { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HfsCatalogKey"/> struct from the given data.
     /// </summary>
     /// <param name="data">The span containing the key data.</param>
     /// <param name="bytesRead">Outputs the number of bytes read from the data span.</param>
-    /// <exception cref="ArgumentException">Thrown when the data length is insufficient.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="data"/> is empty.</exception>
+    /// <exception cref="InvalidDataException">Thrown when the key size is not 0 or 6 to 37, or is more than the bytes
+    /// after it in <paramref name="data"/>.</exception>
     public HfsCatalogKey(ReadOnlySpan<byte> data, out int bytesRead)
     {
         if (data.Length < 1)
@@ -45,21 +47,22 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
         int offset = 0;
 
         // The key data size
-        // Signed 8-bit integer
-        // Contains number of bytes
-        KeySize = (sbyte)data[offset];
+        // Contains the number of bytes after this one: 0 for an empty record, otherwise 6 to 37
+        KeySize = data[offset];
         offset += 1;
+
+        if (KeySize is (> 0 and < 6) or > 37)
+        {
+            throw new InvalidDataException($"Invalid HfsCatalogKey size of {KeySize}.");
+        }
+
+        if (1 + KeySize > data.Length)
+        {
+            throw new InvalidDataException($"HfsCatalogKey size of {KeySize} exceeds available data length of {data.Length - 1}.");
+        }
 
         if (KeySize > 0)
         {
-            if (KeySize < 6 || KeySize > 37)
-            {
-                throw new InvalidDataException($"Invalid HfsCatalogKey size of {KeySize}.");
-            }
-            if (KeySize > data.Length)
-            {
-                throw new InvalidDataException($"HfsCatalogKey size of {KeySize} exceeds available data length of {data.Length - 1}.");
-            }
 
             // Unknown (Reserved)
             Reserved = data[offset];
@@ -78,15 +81,14 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
             var nameLength = data[offset];
             offset += 1;
 
-            // Clamp to maximum allowed size to handle corrupt data gracefully
+            // Clamp to the bytes the key holds (at most 31) to read a corrupt length
             var actualNameLength = Math.Min(nameLength, KeySize - 6);
-            Name = new String31(data.Slice(offset, actualNameLength));
+            Name = Str31.FromBytes(data.Slice(offset, actualNameLength));
             offset += actualNameLength;
         }
 
         bytesRead = 1 + KeySize;
         Debug.Assert(offset <= bytesRead, "Offset after reading HfsCatalogKey should match bytesRead.");
-        Debug.Assert(bytesRead <= data.Length, "Did not read more bytes than available in HfsCatalogKey.");
     }
 
     /// <inheritdoc/>
@@ -101,20 +103,13 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
             return parentComparison;
         }
 
-        // Use zero-allocation comparison via ReadOnlySpan<char>
-        return Name.CompareTo(other.Name.AsSpan());
+        return Name.CompareTo(other.Name);
     }
 
     /// <inheritdoc/>
     public bool IsParent(HfsCatalogKeyComparison other)
     {
-        // Use Length property to avoid string allocation
-        if (other.Name is null or { Length: 0 } && ParentIdentifier == other.ParentIdentifier)
-        {
-            return true;
-        }
-
-        return false;
+        return other.Name.IsEmpty && ParentIdentifier == other.ParentIdentifier;
     }
 
     /// <inheritdoc/>

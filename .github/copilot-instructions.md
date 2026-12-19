@@ -6,7 +6,7 @@
 - **Binary parsing**: Use `System.Buffers.Binary.BinaryPrimitives` for big-endian reads (HFS is big-endian)
 - **Spans over arrays**: Prefer `ReadOnlySpan<byte>` for parsing; avoid allocations where possible
 - **Struct constructors**: Binary structs take `ReadOnlySpan<byte> data` and parse inline with offset tracking (see [HfsMasterDirectoryBlock.cs](src/HfsMasterDirectoryBlock.cs), [HfsCatalogKey.cs](src/HfsCatalogKey.cs))
-- **Fixed-size strings**: Use `String16`, `String27`, `String31` inline arrays for Pascal strings (see [Utilities/](src/Utilities/))
+- **Pascal strings and dates**: Use `Str15`, `Str27`, `Str31` and `MacTimestamp` from the MacTypes package
 - **XML docs**: All public APIs require XML documentation comments
 
 ## Architecture
@@ -42,7 +42,6 @@ dotnet run -c Release --project benchmarks/HfsReader.Benchmarks.csproj
 
 - [src/HfsMasterDirectoryBlock.cs](src/HfsMasterDirectoryBlock.cs) - exemplar binary parsing pattern
 - [src/HfsBTree.cs](src/HfsBTree.cs) - generic B-tree implementation
-- [src/Utilities/SpanUtilities.cs](src/Utilities/SpanUtilities.cs) - timestamp/string parsing helpers
 - [tests/HfsDiskTests.cs](tests/HfsDiskTests.cs) - comprehensive test patterns
 
 ## Reference

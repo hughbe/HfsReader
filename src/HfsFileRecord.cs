@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -71,17 +72,17 @@ public struct HfsFileRecord
     /// <summary>
     /// Gets the creation date and time.
     /// </summary>
-    public HfsTimestamp CreationDate { get; }
+    public MacTimestamp CreationDate { get; }
 
     /// <summary>
     /// Gets the modification date and time.
     /// </summary>
-    public HfsTimestamp ModificationDate { get; }
+    public MacTimestamp ModificationDate { get; }
 
     /// <summary>
     /// Gets the backup date and time.
     /// </summary>
-    public HfsTimestamp BackupDate { get; }
+    public MacTimestamp BackupDate { get; }
 
     /// <summary>
     /// Gets the extended file information.
@@ -174,18 +175,18 @@ public struct HfsFileRecord
 
         // Creation date and time
         // Contains a HFS timestamp in local time
-        CreationDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        CreationDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // (content) modification date and time
         // Contains a HFS timestamp in local time
-        ModificationDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        ModificationDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Backup date and time
         // Contains a HFS timestamp in local time
-        BackupDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        BackupDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Extended file information
         ExtendedFileInformation = new HfsExtendedFileInformation(data.Slice(offset, HfsExtendedFileInformation.Size));
