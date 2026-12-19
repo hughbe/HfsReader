@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using MacOSRoman;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -35,19 +35,16 @@ public struct HfsThreadRecord
     public uint ParentIdentifier { get; }
 
     /// <summary>
-    /// Gets the length of the name string.
-    /// </summary>
-    public byte NameLength { get; }
-
-    /// <summary>
     /// Gets the name of the associated file or directory.
     /// </summary>
-    public string Name { get; }
+    public Str31 Name { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HfsThreadRecord"/> struct from the given data.
     /// </summary>
     /// <param name="data">The span containing the thread record data.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="data"/> is shorter than <see cref="MinSize"/>,
+    /// is not a thread record, or its name's length byte is more than 31 or counts more bytes than it holds.</exception>
     public HfsThreadRecord(Span<byte> data)
     {
         if (data.Length < MinSize)
@@ -78,15 +75,11 @@ public struct HfsThreadRecord
         ParentIdentifier = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
         offset += 4;
 
-        // Number of characters in the name string
-        NameLength = data[offset];
-        offset += 1;
+        // The name of the associated file or directory
+        // A Pascal string in Mac OS Roman: a length byte of at most 31, then the text
+        Name = new Str31(data[offset..]);
+        offset += 1 + Name.Length;
 
-        // Name string, in Mac OS Roman
-        // Contains the name of the associated file or directory
-        Name = MacRoman.GetString(data.Slice(offset, NameLength));
-        offset += NameLength;
-
-        Debug.Assert(offset == MinSize + NameLength);
+        Debug.Assert(offset <= data.Length);
     }
 }

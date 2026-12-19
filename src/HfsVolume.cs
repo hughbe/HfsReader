@@ -85,7 +85,7 @@ public class HfsVolume
     // the folder in full before handing it out.
     private IEnumerable<HfsNode> ContentsOfDirectory(uint parentIdentifier)
     {
-        var comparison = new HfsCatalogKeyComparison(parentIdentifier, string.Empty);
+        var comparison = new HfsCatalogKeyComparison(parentIdentifier, default);
         var currentNode = CatalogTree.FindFirstMatchingLeafNode(comparison);
         while (currentNode != null)
         {

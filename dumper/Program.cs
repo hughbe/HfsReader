@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using HfsReader;
+using MacTypes;
 
 public sealed class Program
 {
@@ -151,7 +152,7 @@ sealed class ExtractCommand : AsyncCommand<ExtractSettings>
         }
     }
 
-    private static void TrySetTimestamps(string path, HfsTimestamp creationDate, HfsTimestamp modificationDate)
+    private static void TrySetTimestamps(string path, MacTimestamp creationDate, MacTimestamp modificationDate)
     {
         try
         {

@@ -1,4 +1,4 @@
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -17,7 +17,7 @@ public class HfsDirectory : HfsNode
     /// </summary>
     public HfsFolderRecord FolderRecord { get; }
 
-    internal HfsDirectory(uint parentIdentifier, String31 name, HfsFolderRecord folderRecord) : base(parentIdentifier, name)
+    internal HfsDirectory(uint parentIdentifier, Str31 name, HfsFolderRecord folderRecord) : base(parentIdentifier, name)
     {
         FolderRecord = folderRecord;
     }

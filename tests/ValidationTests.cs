@@ -1,4 +1,5 @@
-using HfsReader.Utilities;
+using System.Buffers.Binary;
+using MacTypes;
 
 namespace HfsReader.Tests;
 
@@ -90,6 +91,64 @@ public class ValidationTests
         Assert.Equal(512u, mdb.AllocationBlockSize);
     }
 
+    [Fact]
+    public void HfsMasterDirectoryBlock_VolumeLabel_KeepsLengthByteAndNul()
+    {
+        var data = CreateValidMdbData();
+        // The volume label at offset 36: length 4, then "Ma", a NUL and ™ (Mac OS Roman 0xAA), then a byte after the text.
+        byte[] label = [4, .. "Ma"u8, 0x00, 0xAA, (byte)'!'];
+        label.CopyTo(data, VolumeLabelOffset);
+
+        var mdb = new HfsMasterDirectoryBlock(data);
+
+        Assert.Equal(4, mdb.VolumeLabel.Length);
+        Assert.Equal("Ma\0™", mdb.VolumeLabel.ToString());
+        Assert.True(mdb.VolumeLabel.Equals("Ma\0™"));
+        Assert.Equal(label, mdb.VolumeLabel.AsReadOnlySpan()[..label.Length].ToArray());
+    }
+
+    [Fact]
+    public void HfsMasterDirectoryBlock_FullLengthVolumeLabel_ReadsAll27Bytes()
+    {
+        var data = CreateValidMdbData();
+        data[VolumeLabelOffset] = Str27.Capacity;
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0"u8.CopyTo(data.AsSpan(VolumeLabelOffset + 1));
+        // The backup date follows the label's 28 bytes.
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(VolumeLabelOffset + Str27.Size), 1);
+
+        var mdb = new HfsMasterDirectoryBlock(data);
+
+        Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZ0", mdb.VolumeLabel);
+        Assert.Equal(1u, mdb.BackupDateTime.Value);
+    }
+
+    [Fact]
+    public void HfsMasterDirectoryBlock_VolumeLabelTooLong_ThrowsInvalidDataException()
+    {
+        var data = CreateValidMdbData();
+        data[VolumeLabelOffset] = Str27.Capacity + 1;
+        Assert.Throws<InvalidDataException>(() => new HfsMasterDirectoryBlock(data));
+    }
+
+    [Fact]
+    public void HfsMasterDirectoryBlock_Dates_AreUnspecifiedLocalTime()
+    {
+        var data = CreateValidMdbData();
+        // Creation date at offset 2 and modification date at offset 6: seconds since 1904-01-01 00:00:00.
+        var created = new DateTime(1991, 5, 13, 10, 0, 0, DateTimeKind.Unspecified);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(2), (uint)(created - new DateTime(1904, 1, 1)).TotalSeconds);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(6), uint.MaxValue);
+
+        var mdb = new HfsMasterDirectoryBlock(data);
+
+        DateTime creationDate = mdb.CreationDate;
+        Assert.Equal(created, creationDate);
+        Assert.Equal(DateTimeKind.Unspecified, creationDate.Kind);
+        Assert.Equal("1991-05-13T10:00:00", mdb.CreationDate.ToString());
+        Assert.Equal(new DateTime(2040, 2, 6, 6, 28, 15), mdb.ModificationDate.ToDateTime());
+        Assert.Equal(MacTimestamp.MaxValue, mdb.ModificationDate);
+    }
+
     #endregion
 
     #region HfsBootBlockHeader
@@ -120,6 +179,43 @@ public class ValidationTests
         data[1] = 0x4B;
         var header = new HfsBootBlockHeader(data);
         Assert.Equal(0x4C4Bu, header.Signature);
+    }
+
+    [Fact]
+    public void HfsBootBlockHeader_FileNames_ReadAsStr15()
+    {
+        var data = new byte[HfsBootBlockHeader.Size];
+        data[0] = 0x4C;
+        data[1] = 0x4B;
+        // The system file name at offset 10: a Pascal string "Cafés", with é as Mac OS Roman byte 0x8E.
+        byte[] system = [5, .. "Caf"u8, 0x8E, (byte)'s'];
+        system.CopyTo(data, 10);
+        // The scrap file name, the last of the seven, at offset 106: all 15 bytes.
+        data[106] = Str15.Capacity;
+        "Clipboard File!"u8.CopyTo(data.AsSpan(107));
+
+        var header = new HfsBootBlockHeader(data);
+
+        Assert.Equal("Cafés", header.SystemFilename.ToString());
+        Span<char> chars = stackalloc char[Str15.Capacity];
+        Assert.True(header.SystemFilename.TryFormat(chars, out int written));
+        Assert.Equal("Cafés", chars[..written].ToString());
+        Assert.True(header.SystemFilename.Equals("Cafés"));
+        Assert.Equal(system, header.SystemFilename.AsReadOnlySpan()[..system.Length].ToArray());
+        Assert.True(header.ShellFilename.IsEmpty);
+        Assert.Equal("Clipboard File!", header.ScrapFilename);
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(106)]
+    public void HfsBootBlockHeader_FileNameTooLong_ThrowsInvalidDataException(int offset)
+    {
+        var data = new byte[HfsBootBlockHeader.Size];
+        data[0] = 0x4C;
+        data[1] = 0x4B;
+        data[offset] = Str15.Capacity + 1;
+        Assert.Throws<InvalidDataException>(() => new HfsBootBlockHeader(data));
     }
 
     #endregion
@@ -358,6 +454,83 @@ public class ValidationTests
         Assert.Equal(7, bytesRead); // 1 + KeySize
     }
 
+    [Fact]
+    public void HfsCatalogKey_MacRomanName_DecodesTheSameEverywhere()
+    {
+        // "AppleScript™", with the trade mark sign as Mac OS Roman byte 0xAA.
+        byte[] name = [.. "AppleScript"u8, 0xAA];
+        var key = new HfsCatalogKey(CreateCatalogKeyData(2, name), out _);
+
+        Assert.Equal(2u, key.ParentIdentifier);
+        Assert.Equal("AppleScript™", key.Name.ToString());
+        Span<char> chars = stackalloc char[Str31.Capacity];
+        Assert.True(key.Name.TryFormat(chars, out int written));
+        Assert.Equal("AppleScript™", chars[..written].ToString());
+        Assert.True(key.Name.Equals("AppleScript™"));
+        Assert.False(key.Name.Equals("AppleScript\u00AA"));
+        Assert.True(key.Name.Equals(name.AsSpan()));
+    }
+
+    [Fact]
+    public void HfsCatalogKey_NameWithNul_KeepsTheNul()
+    {
+        var key = new HfsCatalogKey(CreateCatalogKeyData(2, [(byte)'I', 0x00, (byte)'c']), out _);
+
+        Assert.Equal(3, key.Name.Length);
+        Assert.Equal("I\0c", key.Name.ToString());
+        Assert.Equal(3, key.Name.AsReadOnlySpan()[0]);
+    }
+
+    [Fact]
+    public void HfsCatalogKey_NameLengthMoreThanKey_ClampsToKey()
+    {
+        // The key holds 4 bytes of name, but the name's length byte says 40.
+        var data = CreateCatalogKeyData(2, "Disk"u8);
+        data[6] = 40;
+
+        var key = new HfsCatalogKey(data, out int bytesRead);
+
+        Assert.Equal("Disk", key.Name);
+        Assert.Equal(4, key.Name.AsReadOnlySpan()[0]);
+        Assert.Equal(data.Length, bytesRead);
+    }
+
+    [Fact]
+    public void HfsCatalogKey_FullLengthName_Reads31Bytes()
+    {
+        var name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234"u8;
+        var key = new HfsCatalogKey(CreateCatalogKeyData(2, name), out _);
+
+        Assert.Equal(37, key.KeySize);
+        Assert.Equal(Str31.Capacity, key.Name.Length);
+        Assert.True(key.Name.Equals(name));
+    }
+
+    [Fact]
+    public void HfsCatalogKey_CompareTo_OrdersByParentThenNameBytes()
+    {
+        var key = new HfsCatalogKey(CreateCatalogKeyData(2, "b"u8), out _);
+
+        Assert.Equal(0, key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("b"))));
+        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("a"))) > 0);
+        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("c"))) < 0);
+        // Byte order puts "B" (0x42) before "b" (0x62); HFS's own order would not.
+        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("B"))) > 0);
+        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, default)) > 0);
+        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(3, default)) < 0);
+        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(1, Str31.FromString("z"))) > 0);
+    }
+
+    [Fact]
+    public void HfsCatalogKey_IsParent_MatchesAnEmptyNameWithTheSameParent()
+    {
+        var key = new HfsCatalogKey(CreateCatalogKeyData(2, "b"u8), out _);
+
+        Assert.True(key.IsParent(new HfsCatalogKeyComparison(2, default)));
+        Assert.False(key.IsParent(new HfsCatalogKeyComparison(2, Str31.FromString("b"))));
+        Assert.False(key.IsParent(new HfsCatalogKeyComparison(3, default)));
+    }
+
     #endregion
 
     #region HfsThreadRecord
@@ -403,6 +576,41 @@ public class ValidationTests
         data[14] = 0;
         var record = new HfsThreadRecord(data);
         Assert.Equal(HfsCatalogDataRecordType.FileThread, record.Type);
+    }
+
+    [Fact]
+    public void HfsThreadRecord_Name_ReadsAsStr31()
+    {
+        // A folder thread record as HFS stores it: 14 bytes, then a 32-byte Str31.
+        var data = new byte[HfsThreadRecord.MinSize - 1 + Str31.Size];
+        data[0] = 0x03;
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(10), 1);
+        byte[] name = [6, .. "Syst"u8, 0x00, 0xA5];
+        name.CopyTo(data, 14);
+
+        var record = new HfsThreadRecord(data);
+
+        Assert.Equal(1u, record.ParentIdentifier);
+        Assert.Equal("Syst\0•", record.Name.ToString());
+        Assert.Equal(name, record.Name.AsReadOnlySpan()[..name.Length].ToArray());
+    }
+
+    [Fact]
+    public void HfsThreadRecord_NameTooLong_ThrowsArgumentException()
+    {
+        var data = new byte[HfsThreadRecord.MinSize - 1 + Str31.Size + 1];
+        data[0] = 0x03;
+        data[14] = Str31.Capacity + 1;
+        Assert.Throws<ArgumentException>("data", () => new HfsThreadRecord(data));
+    }
+
+    [Fact]
+    public void HfsThreadRecord_NameLongerThanData_ThrowsArgumentException()
+    {
+        var data = new byte[HfsThreadRecord.MinSize + 2];
+        data[0] = 0x03;
+        data[14] = 5;
+        Assert.Throws<ArgumentException>("data", () => new HfsThreadRecord(data));
     }
 
     #endregion
@@ -497,58 +705,6 @@ public class ValidationTests
 
     #endregion
 
-    #region String Types
-
-    [Fact]
-    public void String16_DataTooLong_ThrowsArgumentException()
-    {
-        var data = new byte[String16.Size + 1];
-        Assert.Throws<ArgumentException>("data", () => new String16(data));
-    }
-
-    [Fact]
-    public void String27_DataTooLong_ThrowsArgumentException()
-    {
-        var data = new byte[String27.Size + 1];
-        Assert.Throws<ArgumentException>("data", () => new String27(data));
-    }
-
-    [Fact]
-    public void String31_MacRomanName_DecodesTheSameEverywhere()
-    {
-        // "AppleScript™", with the trade mark sign as Mac OS Roman byte 0xAA.
-        var name = new String31([.. "AppleScript"u8, 0xAA]);
-
-        Assert.Equal("AppleScript™", name.ToString());
-        Span<char> chars = stackalloc char[String31.Size];
-        Assert.True(name.TryFormat(chars, out int written));
-        Assert.Equal("AppleScript™", chars[..written].ToString());
-        Assert.True(name.Equals("AppleScript™"));
-        Assert.False(name.Equals("AppleScript\u00AA"));
-    }
-
-    [Fact]
-    public void String16_MacRomanName_DecodesTheSameEverywhere()
-    {
-        // A Pascal string "Cafés", with é as Mac OS Roman byte 0x8E.
-        var name = new String16([5, .. "Caf"u8, 0x8E, (byte)'s']);
-
-        Assert.Equal("Cafés", name.ToString());
-        Span<char> chars = stackalloc char[String16.Size];
-        Assert.True(name.TryFormat(chars, out int written));
-        Assert.Equal("Cafés", chars[..written].ToString());
-        Assert.True(name.Equals("Cafés"));
-    }
-
-    [Fact]
-    public void String31_DataTooLong_ThrowsArgumentException()
-    {
-        var data = new byte[String31.Size + 1];
-        Assert.Throws<ArgumentException>("data", () => new String31(data));
-    }
-
-    #endregion
-
     #region HfsVolume Public Method Validation
 
     [Fact]
@@ -622,6 +778,21 @@ public class ValidationTests
     #endregion
 
     #region Helpers
+
+    private const int VolumeLabelOffset = 36;
+
+    /// <summary>
+    /// Creates a catalog key: its size, a reserved byte, the parent identifier, then the name as a Pascal string.
+    /// </summary>
+    private static byte[] CreateCatalogKeyData(uint parentIdentifier, ReadOnlySpan<byte> name)
+    {
+        var data = new byte[7 + name.Length];
+        data[0] = (byte)(6 + name.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(2), parentIdentifier);
+        data[6] = (byte)name.Length;
+        name.CopyTo(data.AsSpan(7));
+        return data;
+    }
 
     /// <summary>
     /// Creates a minimal valid MDB byte array with the correct signature and allocation block size.

@@ -90,9 +90,33 @@ foreach (var node in volume.RootContents())
 
 ### HfsNode / HfsFile / HfsDirectory
 
-- `HfsNode`: Base class with `ParentIdentifier`, `Name`, and abstract `Identifier` properties.
+- `HfsNode`: Base class with `ParentIdentifier`, `Name` (a `Str31`), and abstract `Identifier` properties.
 - `HfsFile`: Represents a file; exposes `HfsFileRecord FileRecord` for low-level metadata.
 - `HfsDirectory`: Represents a folder; exposes `HfsFolderRecord FolderRecord`.
+
+### Names and dates
+
+Names and dates use the types of the [MacTypes](https://github.com/hughbe/MacTypes) package:
+
+- `Str31` holds a file or folder name (`HfsNode.Name`, `HfsCatalogKey.Name`, `HfsThreadRecord.Name`), `Str27` the
+  volume name (`HfsMasterDirectoryBlock.VolumeLabel`), and `Str15` the file names in the boot blocks
+  (`HfsBootBlockHeader.SystemFilename` and the others). Each keeps the name's length byte, so a name can hold any
+  byte, NUL included. `ToString()` or the conversion to `string` decodes it as Mac OS Roman; `Length`, `Bytes`,
+  `Equals("Finder")` and `CompareTo` don't allocate.
+- `MacTimestamp` holds a date (`CreationDate`, `ModificationDate`, `BackupDate` and the others). Classic Mac OS stored
+  the local time of the machine that wrote it, with no time zone, so `ToDateTime()` gives a `DateTime` of
+  `Unspecified` kind, not UTC.
+
+```csharp
+foreach (var node in volume.RootContents())
+{
+    if (node is HfsFile file && file.Name.Equals("Finder"))
+    {
+        DateTime modified = file.FileRecord.ModificationDate.ToDateTime();
+        Console.WriteLine($"{file.Name} was last changed at {modified} local time");
+    }
+}
+```
 
 ---
 
@@ -115,6 +139,8 @@ Directly access `HfsVolume.CatalogTree` to traverse B-Tree nodes, examine `BTNod
 ## HFS Structure Notes
 
 - The library reads the master directory block to determine allocation block size and catalog extents.
+- Catalog keys compare names byte by byte, not in the case-insensitive order HFS sorts the catalog in. The library only
+  searches the catalog for the first record of a folder, which both orders find.
 - File forks are stored in allocation blocks described by extent records. The first three extents are stored in the file record; additional extents are read from the Extents Overflow B-Tree.
 - Catalog records are parsed from the Catalog B-Tree and presented as `HfsFile` and `HfsDirectory` nodes with their names and metadata.
 

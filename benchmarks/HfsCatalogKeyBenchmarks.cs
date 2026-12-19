@@ -1,6 +1,6 @@
 using System.Text;
 using BenchmarkDotNet.Attributes;
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader.Benchmarks;
 
@@ -14,7 +14,7 @@ public class HfsCatalogKeyBenchmarks
     private byte[] _catalogKeyData = null!;
     private HfsCatalogKey _catalogKey;
     private HfsCatalogKeyComparison _comparisonKey;
-    private String31 _string31Name;
+    private Str31 _name;
 
     [GlobalSetup]
     public void Setup()
@@ -47,10 +47,10 @@ public class HfsCatalogKeyBenchmarks
         _catalogKey = new HfsCatalogKey(_catalogKeyData, out _);
         
         // Create comparison key for benchmarking CompareTo
-        _comparisonKey = new HfsCatalogKeyComparison(2, "TestFileName.txt");
-        
-        // Create String31 by copying from the parsed key
-        _string31Name = _catalogKey.Name;
+        _comparisonKey = new HfsCatalogKeyComparison(2, Str31.FromString("TestFileName.txt"));
+
+        // Copy the parsed key's name
+        _name = _catalogKey.Name;
     }
 
     [Benchmark]
@@ -62,26 +62,18 @@ public class HfsCatalogKeyBenchmarks
     [Benchmark]
     public int CompareTo_ZeroAllocation()
     {
-        // This uses the new zero-allocation CompareTo via ReadOnlySpan<char>
+        // Compares the Str31 names byte by byte, without allocating
         return _catalogKey.CompareTo(_comparisonKey);
     }
 
     [Benchmark]
-    public int String31_CompareTo_String31()
+    public int Str31_CompareTo_Str31()
     {
-        // Direct String31 to String31 comparison
-        return _catalogKey.Name.CompareTo(_string31Name);
+        return _catalogKey.Name.CompareTo(_name);
     }
 
     [Benchmark]
-    public int String31_CompareTo_Span()
-    {
-        // String31 compared to span (zero-allocation)
-        return _catalogKey.Name.CompareTo("TestFileName.txt".AsSpan());
-    }
-
-    [Benchmark]
-    public int String31_CompareTo_Allocating()
+    public int Str31_CompareTo_Allocating()
     {
         // Old approach: implicit conversion to string, then compare (allocates)
         string name = _catalogKey.Name; // implicit conversion allocates
@@ -89,26 +81,26 @@ public class HfsCatalogKeyBenchmarks
     }
 
     [Benchmark]
-    public bool String31_Equals_Span()
+    public bool Str31_Equals_Span()
     {
         return _catalogKey.Name.Equals("TestFileName.txt".AsSpan());
     }
 
     [Benchmark]
-    public bool String31_Equals_Allocating()
+    public bool Str31_Equals_Allocating()
     {
         string name = _catalogKey.Name; // implicit conversion allocates
         return name == "TestFileName.txt";
     }
 
     [Benchmark]
-    public int String31_GetLength()
+    public int Str31_GetLength()
     {
         return _catalogKey.Name.Length;
     }
 
     [Benchmark]
-    public string String31_ToString()
+    public string Str31_ToString()
     {
         // This always allocates - used when you actually need the string
         return _catalogKey.Name.ToString();

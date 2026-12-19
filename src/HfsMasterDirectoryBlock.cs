@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -17,12 +17,12 @@ public readonly struct HfsMasterDirectoryBlock
     /// <summary>
     /// Gets the creation date and time of the volume.
     /// </summary>
-    public HfsTimestamp CreationDate { get; }
+    public MacTimestamp CreationDate { get; }
 
     /// <summary>
     /// Gets the modification date and time of the volume.
     /// </summary>
-    public HfsTimestamp ModificationDate { get; }
+    public MacTimestamp ModificationDate { get; }
 
     /// <summary>
     /// Gets the volume attribute flags.
@@ -77,12 +77,12 @@ public readonly struct HfsMasterDirectoryBlock
     /// <summary>
     /// Gets the volume label.
     /// </summary>
-    public String27 VolumeLabel { get; }
+    public Str27 VolumeLabel { get; }
 
     /// <summary>
     /// Gets the backup date and time of the volume.
     /// </summary>
-    public HfsTimestamp BackupDateTime { get; }
+    public MacTimestamp BackupDateTime { get; }
 
     /// <summary>
     /// Gets the backup sequence number.
@@ -195,15 +195,15 @@ public readonly struct HfsMasterDirectoryBlock
         // Volume creation date and time
         // Contains a HFS timestamp in local time.
         // The date and time when the volume was created.
-        CreationDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        CreationDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Volume modification date and time
         // Contains a HFS timestamp in local time.
         // The date and time when the volume was last modified. This is not necessarily
         // the data and time when the volume was last flushed.
-        ModificationDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        ModificationDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Volume attribute flags
         // See section: Volume attribute flags
@@ -261,21 +261,21 @@ public readonly struct HfsMasterDirectoryBlock
         NumberOfUnusedAllocationBlocks = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
         offset += 2;
 
-        // The volume label size
-        // The maximum size is 27
         // The volume label
-        // Contains an ASCII string
-        var volumeLabelSize = data[offset];
-        offset += 1;
+        // A Pascal string in Mac OS Roman: a length byte of at most 27, then the text, in 28 bytes
+        if (data[offset] > Str27.Capacity)
+        {
+            throw new InvalidDataException($"The volume label's length byte is {data[offset]}, more than the {Str27.Capacity} bytes it can hold.");
+        }
 
-        VolumeLabel = new String27(data.Slice(offset, volumeLabelSize));
-        offset += String27.Size;
+        VolumeLabel = new Str27(data.Slice(offset, Str27.Size));
+        offset += Str27.Size;
 
         // Backup date and time
         // Contains a HFS timestamp in local time
         // The date and time when the volume was last backed up.
-        BackupDateTime = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        BackupDateTime = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Backup sequence number
         BackupSequenceNumber = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);

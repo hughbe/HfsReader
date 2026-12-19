@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Drawing;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -37,17 +38,17 @@ public readonly struct HfsFolderRecord
     /// <summary>
     /// Gets the creation date and time.
     /// </summary>
-    public HfsTimestamp CreationDate { get; }
+    public MacTimestamp CreationDate { get; }
 
     /// <summary>
     /// Gets the content modification date and time.
     /// </summary>
-    public HfsTimestamp ContentModificationDate { get; }
+    public MacTimestamp ContentModificationDate { get; }
 
     /// <summary>
     /// Gets the backup date and time.
     /// </summary>
-    public HfsTimestamp BackupDate { get; }
+    public MacTimestamp BackupDate { get; }
 
     /// <summary>
     /// Gets the folder information.
@@ -97,18 +98,18 @@ public readonly struct HfsFolderRecord
 
         // Creation date and time
         // Contains a HFS timestamp in local time
-        CreationDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        CreationDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // (content) modification date and time
         // Contains a HFS timestamp in local time
-        ContentModificationDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        ContentModificationDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Backup date and time
         // Contains a HFS timestamp in local time
-        BackupDate = new HfsTimestamp(data[offset..]);
-        offset += HfsTimestamp.Size;
+        BackupDate = new MacTimestamp(data[offset..]);
+        offset += MacTimestamp.Size;
 
         // Folder information
         // See section: HFS folder information

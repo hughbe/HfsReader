@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using HfsReader.Utilities;
+using MacTypes;
 
 namespace HfsReader;
 
@@ -27,7 +27,7 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
     /// <summary>
     /// Gets the name associated with this key.
     /// </summary>
-    public String31 Name { get; }
+    public Str31 Name { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HfsCatalogKey"/> struct from the given data.
@@ -78,9 +78,9 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
             var nameLength = data[offset];
             offset += 1;
 
-            // Clamp to maximum allowed size to handle corrupt data gracefully
+            // Clamp to the bytes the key holds (at most 31) to read a corrupt length
             var actualNameLength = Math.Min(nameLength, KeySize - 6);
-            Name = new String31(data.Slice(offset, actualNameLength));
+            Name = Str31.FromBytes(data.Slice(offset, actualNameLength));
             offset += actualNameLength;
         }
 
@@ -101,20 +101,13 @@ public readonly struct HfsCatalogKey : IBTKey<HfsCatalogKey, HfsCatalogKeyCompar
             return parentComparison;
         }
 
-        // Use zero-allocation comparison via ReadOnlySpan<char>
-        return Name.CompareTo(other.Name.AsSpan());
+        return Name.CompareTo(other.Name);
     }
 
     /// <inheritdoc/>
     public bool IsParent(HfsCatalogKeyComparison other)
     {
-        // Use Length property to avoid string allocation
-        if (other.Name is null or { Length: 0 } && ParentIdentifier == other.ParentIdentifier)
-        {
-            return true;
-        }
-
-        return false;
+        return other.Name.IsEmpty && ParentIdentifier == other.ParentIdentifier;
     }
 
     /// <inheritdoc/>
