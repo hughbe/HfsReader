@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text;
+using MacOSRoman;
 
 namespace HfsReader.Utilities;
 
@@ -89,10 +89,7 @@ public struct String16 : ISpanFormattable, IEquatable<String16>
         }
 
         ReadOnlySpan<byte> content = AsContentSpan();
-        for (int i = 0; i < length; i++)
-        {
-            destination[i] = (char)content[i];
-        }
+        MacRoman.GetChars(content[..length], destination);
 
         charsWritten = length;
         return true;
@@ -109,7 +106,7 @@ public struct String16 : ISpanFormattable, IEquatable<String16>
     public override readonly string ToString()
     {
         ReadOnlySpan<byte> content = AsContentSpan();
-        return Encoding.ASCII.GetString(content);
+        return MacRoman.GetString(content);
     }
 
     /// <summary>
@@ -128,7 +125,7 @@ public struct String16 : ISpanFormattable, IEquatable<String16>
         ReadOnlySpan<byte> content = AsContentSpan();
         for (int i = 0; i < length; i++)
         {
-            if ((char)content[i] != other[i])
+            if (MacRoman.GetChar(content[i]) != other[i])
             {
                 return false;
             }
@@ -138,7 +135,7 @@ public struct String16 : ISpanFormattable, IEquatable<String16>
     }
 
     /// <summary>
-    /// Determines whether this string equals the specified byte span (ASCII) without allocating.
+    /// Determines whether this string equals the specified Mac OS Roman bytes without allocating.
     /// </summary>
     /// <param name="other">The byte span to compare with.</param>
     /// <returns>true if the strings are equal; otherwise, false.</returns>

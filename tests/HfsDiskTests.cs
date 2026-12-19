@@ -905,8 +905,8 @@ public class HfsDiskTests
         AssertDataForkChecksum(volume, rwBullseyeC, "33BB9CF4AD2C7B4EF2B0028B501C17EFAA610660BF9836B1A19667BE6D9DB8B1");
         AssertResourceForkChecksum(volume, rwBullseyeC, "04A26F7342D152B2007C7DA676D8817F935621B07F09CFE55DDCE5EB2407B20F");
 
-        // RW Bullseye.? - Resource Fork only (large)
-        var rwBullseyePi = rwBullsEyeContents.OfType<HfsFile>().First(f => f.Name == "RW Bullseye.?");
+        // RW Bullseye.π - Resource Fork only (large)
+        var rwBullseyePi = rwBullsEyeContents.OfType<HfsFile>().First(f => f.Name == "RW Bullseye.π");
         Assert.Equal(336u, rwBullseyePi.Identifier);
         Assert.Equal(0u, rwBullseyePi.FileRecord.DataForkSize);
         Assert.Equal(86598u, rwBullseyePi.FileRecord.ResourceForkSize);
@@ -935,8 +935,8 @@ public class HfsDiskTests
 
         var rwFragmentContents = volume.ContentsOfDirectory(rwFragmentDir).ToList();
 
-        // RW Fragment? - Resource Fork only (largest file)
-        var rwFragmentPi = rwFragmentContents.OfType<HfsFile>().First(f => f.Name == "RW Fragment?");
+        // RW Fragmentπ - Resource Fork only (largest file)
+        var rwFragmentPi = rwFragmentContents.OfType<HfsFile>().First(f => f.Name == "RW Fragmentπ");
         Assert.Equal(340u, rwFragmentPi.Identifier);
         Assert.Equal(0u, rwFragmentPi.FileRecord.DataForkSize);
         Assert.Equal(151514u, rwFragmentPi.FileRecord.ResourceForkSize);

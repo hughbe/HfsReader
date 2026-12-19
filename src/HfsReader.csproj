@@ -35,6 +35,7 @@
 
   <ItemGroup>
     <PackageReference Include="ApplePartitionMapReader" Version="1.0.1" />
+    <PackageReference Include="MacOSRoman" Version="1.0.0" />
   </ItemGroup>
 
 </Project>
