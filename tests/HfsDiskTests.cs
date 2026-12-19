@@ -14,19 +14,28 @@ public class HfsDiskTests
     [InlineData("System753.dsk")]
     [InlineData("Microsoft Excel 1.03.dsk")]
     [InlineData("100MB.dsk")]
+    // These catalogs hold names whose byte order differs from HFS catalog order.
+    [InlineData("exportfl-1.3.1.dsk")]
+    [InlineData("importfl-1.2.2.dsk")]
+    [InlineData("Apple II Setup.dsk")]
+    [InlineData("ResEdit 2.1.3.img")]
+    [InlineData("System3.1.1.dsk")]
+    [InlineData("test.iso")]
     public void CatalogTree_WalkFromRoot_ReadsEveryLeafRecordInOrder(string diskName)
     {
         // Walk the tree as the dumper's dump-tree does: each index record's child is read before the next record.
         using var stream = File.OpenRead(Path.Combine("Samples", diskName));
         var tree = new HfsDisk(stream).Volumes[0].CatalogTree;
-        var keys = new List<(uint ParentIdentifier, string Name)>();
+        var keys = new List<HfsCatalogKey>();
 
         WalkCatalogNode(tree, tree.Header.RootNodeNumber, keys);
 
         Assert.Equal((int)tree.Header.LeafRecords, keys.Count);
         for (int i = 1; i < keys.Count; i++)
         {
-            Assert.True(keys[i - 1].ParentIdentifier <= keys[i].ParentIdentifier, $"Leaf record {i} is out of order.");
+            // Each key sorts strictly after the one before it, by parent and then by name in HFS catalog order.
+            var previous = new HfsCatalogKeyComparison(keys[i - 1].ParentIdentifier, keys[i - 1].Name);
+            Assert.True(keys[i].CompareTo(previous) > 0, $"Leaf record {i} ({keys[i]}) does not sort after {keys[i - 1]}.");
         }
 
         // ToString walks the tree the same way.
@@ -42,7 +51,7 @@ public class HfsDiskTests
         Assert.Throws<ArgumentException>("destination", () => tree.GetNode(tree.Header.RootNodeNumber, buffer));
     }
 
-    private static void WalkCatalogNode(HfsBTree<HfsCatalogKey, HfsCatalogKeyComparison> tree, uint nodeIndex, List<(uint ParentIdentifier, string Name)> keys)
+    private static void WalkCatalogNode(HfsBTree<HfsCatalogKey, HfsCatalogKeyComparison> tree, uint nodeIndex, List<HfsCatalogKey> keys)
     {
         var buffer = new byte[tree.Header.NodeSize];
         var node = tree.GetNode(nodeIndex, buffer);
@@ -57,7 +66,7 @@ public class HfsDiskTests
             else
             {
                 Assert.Equal(BTNodeKind.Leaf, node.Descriptor.Kind);
-                keys.Add((key.ParentIdentifier, key.Name.ToString()));
+                keys.Add(key);
             }
         }
     }

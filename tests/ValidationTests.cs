@@ -523,15 +523,15 @@ public class ValidationTests
     }
 
     [Fact]
-    public void HfsCatalogKey_CompareTo_OrdersByParentThenNameBytes()
+    public void HfsCatalogKey_CompareTo_OrdersByParentThenNameInCatalogOrder()
     {
         var key = new HfsCatalogKey(CreateCatalogKeyData(2, "b"u8), out _);
 
         Assert.Equal(0, key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("b"))));
         Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("a"))) > 0);
         Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("c"))) < 0);
-        // Byte order puts "B" (0x42) before "b" (0x62); HFS's own order would not.
-        Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("B"))) > 0);
+        // Case does not matter: "B" sorts the same as "b".
+        Assert.Equal(0, key.CompareTo(new HfsCatalogKeyComparison(2, Str31.FromString("B"))));
         Assert.True(key.CompareTo(new HfsCatalogKeyComparison(2, default)) > 0);
         Assert.True(key.CompareTo(new HfsCatalogKeyComparison(3, default)) < 0);
         Assert.True(key.CompareTo(new HfsCatalogKeyComparison(1, Str31.FromString("z"))) > 0);

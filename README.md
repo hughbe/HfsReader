@@ -139,8 +139,8 @@ Directly access `HfsVolume.CatalogTree` to traverse B-Tree nodes, examine `BTNod
 ## HFS Structure Notes
 
 - The library reads the master directory block to determine allocation block size and catalog extents.
-- Catalog keys compare names byte by byte, not in the case-insensitive order HFS sorts the catalog in. The library only
-  searches the catalog for the first record of a folder, which both orders find.
+- Catalog keys compare names in the order HFS sorts its catalog: case is ignored, and accented letters sort after the
+  unaccented letter. `HfsNameComparer` compares and sorts names in that order.
 - File forks are stored in allocation blocks described by extent records. The first three extents are stored in the file record; additional extents are read from the Extents Overflow B-Tree.
 - Catalog records are parsed from the Catalog B-Tree and presented as `HfsFile` and `HfsDirectory` nodes with their names and metadata.
 
