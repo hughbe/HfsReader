@@ -50,9 +50,17 @@ public class HfsVolume
             throw new InvalidDataException("Unable to read the HFS boot blocks.");
         }
 
+        // The files can be read without the boot blocks, so a header that does not parse leaves BootBlock null
+        // instead of refusing the volume.
         if (BinaryPrimitives.ReadUInt16BigEndian(blockBuffer) == HfsBootBlockHeader.ExpectedSignature)
         {
-            BootBlock = new HfsBootBlockHeader(blockBuffer[..HfsBootBlockHeader.Size]);
+            try
+            {
+                BootBlock = new HfsBootBlockHeader(blockBuffer[..HfsBootBlockHeader.Size]);
+            }
+            catch (InvalidDataException)
+            {
+            }
         }
 
         // The next block is the master directory block.

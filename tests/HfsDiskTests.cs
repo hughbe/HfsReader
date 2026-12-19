@@ -89,6 +89,37 @@ public class HfsDiskTests
     }
 
     [Fact]
+    public void BootBlock_NameLengthTooLarge_IsNullAndVolumeOpens()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Samples", "Microsoft Excel 1.03.dsk"));
+        int volumeStart = FindVolumeStart(data);
+
+        // The system file name's length byte follows the signature, entry point, version and page flags.
+        data[volumeStart + 10] = 16;
+
+        using var stream = new MemoryStream(data);
+        var volume = new HfsDisk(stream).Volumes[0];
+
+        Assert.Null(volume.BootBlock);
+        Assert.NotEmpty(volume.RootContents());
+    }
+
+    private static int FindVolumeStart(byte[] data)
+    {
+        // A raw volume starts with the boot blocks; an image with a partition map has them further in.
+        for (int offset = 0; offset + 1026 <= data.Length; offset += 512)
+        {
+            if (data[offset] == (byte)'L' && data[offset + 1] == (byte)'K' &&
+                data[offset + 1024] == (byte)'B' && data[offset + 1025] == (byte)'D')
+            {
+                return offset;
+            }
+        }
+
+        throw new InvalidDataException("No HFS volume found.");
+    }
+
+    [Fact]
     public void BootBlock_DiskThatCannotStartUp_IsNull()
     {
         using var stream = File.OpenRead(Path.Combine("Samples", "dropstuff_40.dsk"));
