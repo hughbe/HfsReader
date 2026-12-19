@@ -14,14 +14,14 @@ public struct HfsExtendedFolderInformation
     public const int Size = 16;
 
     /// <summary>
-    /// Gets the X-coordinate of the scroll position for icon views.
+    /// Gets the horizontal scroll position for icon views.
     /// </summary>
-    public ushort ScrollPositionX { get; }
+    public short ScrollPositionX { get; }
 
     /// <summary>
-    /// Gets the Y-coordinate of the scroll position for icon views.
+    /// Gets the vertical scroll position for icon views.
     /// </summary>
-    public ushort ScrollPositionY { get; }
+    public short ScrollPositionY { get; }
 
     /// <summary>
     /// Gets the open directory identifier chain or date added.
@@ -64,11 +64,11 @@ public struct HfsExtendedFolderInformation
 
         // Scroll position
         // The scroll position for icon views
-        // Contains x and y-coordinate values
-        ScrollPositionX = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        // A QuickDraw Point: the vertical coordinate, then the horizontal, both signed
+        ScrollPositionY = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
-        ScrollPositionY = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        ScrollPositionX = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
         // If kHfsHasDateAddedMask is not set
