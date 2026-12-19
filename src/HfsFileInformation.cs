@@ -29,19 +29,19 @@ public struct HfsFileInformation
     public HfsFinderFlags FinderFlags { get; }
 
     /// <summary>
-    /// Gets the X-coordinate of the file's location within the parent.
+    /// Gets the horizontal coordinate of the file's icon in its parent's window.
     /// </summary>
-    public ushort ParentLocationX { get; }
+    public short ParentLocationX { get; }
 
     /// <summary>
-    /// Gets the Y-coordinate of the file's location within the parent.
+    /// Gets the vertical coordinate of the file's icon in its parent's window.
     /// </summary>
-    public ushort ParentLocationY { get; }
+    public short ParentLocationY { get; }
 
     /// <summary>
     /// Gets the window in which the file's icon appears.
     /// </summary>
-    public ushort FileIconWindow { get; }
+    public short FileIconWindow { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HfsFileInformation"/> struct from the given data.
@@ -73,17 +73,17 @@ public struct HfsFileInformation
         offset += 2;
 
         // Location within the parent
-        // Contains x and y-coordinate values
+        // A QuickDraw Point: the vertical coordinate, then the horizontal, both signed
         // If set to {0, 0}, the Finder will place the item automatically
-        ParentLocationX = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        ParentLocationY = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
-        ParentLocationY = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        ParentLocationX = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
         // File icon window
         // The window in which the file's icon appears.
-        FileIconWindow = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        FileIconWindow = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
         Debug.Assert(offset == data.Length, "Did not read the expected number of bytes for HfsFileInformation.");

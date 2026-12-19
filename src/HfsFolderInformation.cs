@@ -16,22 +16,22 @@ public struct HfsFolderInformation
     /// <summary>
     /// Gets the top coordinate of the folder's window.
     /// </summary>
-    public ushort WindowTop { get; }
+    public short WindowTop { get; }
 
     /// <summary>
     /// Gets the left coordinate of the folder's window.
     /// </summary>
-    public ushort WindowLeft { get; }
+    public short WindowLeft { get; }
 
     /// <summary>
     /// Gets the bottom coordinate of the folder's window.
     /// </summary>
-    public ushort WindowBottom { get; }
+    public short WindowBottom { get; }
 
     /// <summary>
     /// Gets the right coordinate of the folder's window.
     /// </summary>
-    public ushort WindowRight { get; }
+    public short WindowRight { get; }
 
     /// <summary>
     /// Gets the Finder flags.
@@ -39,14 +39,14 @@ public struct HfsFolderInformation
     public HfsFinderFlags FinderFlags { get; }
 
     /// <summary>
-    /// Gets the X-coordinate of the folder's location within the parent.
+    /// Gets the horizontal coordinate of the folder's icon in its parent's window.
     /// </summary>
-    public ushort ParentLocationX { get; }
+    public short ParentLocationX { get; }
 
     /// <summary>
-    /// Gets the Y-coordinate of the folder's location within the parent.
+    /// Gets the vertical coordinate of the folder's icon in its parent's window.
     /// </summary>
-    public ushort ParentLocationY { get; }
+    public short ParentLocationY { get; }
 
     /// <summary>
     /// Gets the folder view (manner in which folders are displayed).
@@ -70,16 +70,16 @@ public struct HfsFolderInformation
         // Window boundaries
         // The position and dimension of the folder’s window
         // Contains top, left, bottom, right-coordinate values
-        WindowTop = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        WindowTop = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
-        WindowLeft = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        WindowLeft = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
-        WindowBottom = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        WindowBottom = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
-        WindowRight = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        WindowRight = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
         // Finder flags
@@ -88,12 +88,12 @@ public struct HfsFolderInformation
         offset += 2;
 
         // Location within the parent
-        // Contains x and y-coordinate values
+        // A QuickDraw Point: the vertical coordinate, then the horizontal, both signed
         // If set to {0, 0}, the Finder will place the item automatically
-        ParentLocationX = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        ParentLocationY = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
-        ParentLocationY = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+        ParentLocationX = BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
         offset += 2;
 
         // Folder view
