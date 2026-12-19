@@ -68,7 +68,7 @@ public class HfsVolume
     /// Gets the contents of the root directory of the HFS volume.
     /// </summary>
     /// <returns>An enumerable of <see cref="HfsNode"/> objects in the root directory.</returns>
-    public IEnumerable<HfsNode> RootContents() => ContentsOfDirectory((uint)HfsKnownCatalogNodeID.kHfsRootParentID);
+    public IEnumerable<HfsNode> RootContents() => [.. ContentsOfDirectory((uint)HfsKnownCatalogNodeID.kHfsRootParentID)];
 
     /// <summary>
     /// Gets the contents of the specified directory.
@@ -81,6 +81,8 @@ public class HfsVolume
         return [.. ContentsOfDirectory(directory.Identifier)];
     }
 
+    // Reads the records from the catalog's shared node buffer, which reading any other node overwrites, so callers list
+    // the folder in full before handing it out.
     private IEnumerable<HfsNode> ContentsOfDirectory(uint parentIdentifier)
     {
         var comparison = new HfsCatalogKeyComparison(parentIdentifier, string.Empty);
