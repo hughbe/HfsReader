@@ -831,7 +831,7 @@ public class HfsDiskTests
         Assert.Equal(63u, partitionMap[0].PartitionBlockCount);
         Assert.Equal(0u, partitionMap[0].DataStartBlock);
         Assert.Equal(63u, partitionMap[0].DataBlockCount);
-        Assert.Equal(ApplePartitionMapStatus.Valid | ApplePartitionMapStatus.Allocated | ApplePartitionMapStatus.InUse | ApplePartitionMapStatus.Readable | ApplePartitionMapStatus.Writable, partitionMap[0].StatusFlags);
+        Assert.Equal(ApplePartitionMapStatusFlags.Valid | ApplePartitionMapStatusFlags.Allocated | ApplePartitionMapStatusFlags.InUse | ApplePartitionMapStatusFlags.Readable | ApplePartitionMapStatusFlags.Writable, partitionMap[0].Status);
         Assert.Equal(0u, partitionMap[0].BootCodeStartBlock);
         Assert.Equal(0u, partitionMap[0].BootCodeBlockCount);
         Assert.Equal(0u, partitionMap[0].BootCodeAddress);
@@ -846,7 +846,7 @@ public class HfsDiskTests
         Assert.Equal(32u, partitionMap[1].PartitionBlockCount);
         Assert.Equal(0u, partitionMap[1].DataStartBlock);
         Assert.Equal(32u, partitionMap[1].DataBlockCount);
-        Assert.Equal(ApplePartitionMapStatus.Valid | ApplePartitionMapStatus.Allocated | ApplePartitionMapStatus.InUse | ApplePartitionMapStatus.Bootable | ApplePartitionMapStatus.Readable | ApplePartitionMapStatus.Writable | ApplePartitionMapStatus.BootCodePositionIndependent, partitionMap[1].StatusFlags);
+        Assert.Equal(ApplePartitionMapStatusFlags.Valid | ApplePartitionMapStatusFlags.Allocated | ApplePartitionMapStatusFlags.InUse | ApplePartitionMapStatusFlags.Bootable | ApplePartitionMapStatusFlags.Readable | ApplePartitionMapStatusFlags.Writable | ApplePartitionMapStatusFlags.BootCodePositionIndependent, partitionMap[1].Status);
         Assert.Equal(0u, partitionMap[1].BootCodeStartBlock);
         Assert.Equal(4898u, partitionMap[1].BootCodeBlockCount);
         Assert.Equal(0u, partitionMap[1].BootCodeAddress);
@@ -861,7 +861,7 @@ public class HfsDiskTests
         Assert.Equal(20000u, partitionMap[2].PartitionBlockCount);
         Assert.Equal(0u, partitionMap[2].DataStartBlock);
         Assert.Equal(20000u, partitionMap[2].DataBlockCount);
-        Assert.Equal(ApplePartitionMapStatus.Valid | ApplePartitionMapStatus.Allocated | ApplePartitionMapStatus.InUse | ApplePartitionMapStatus.Readable | ApplePartitionMapStatus.Writable | ApplePartitionMapStatus.OSSpecific1, partitionMap[2].StatusFlags);
+        Assert.Equal(ApplePartitionMapStatusFlags.Valid | ApplePartitionMapStatusFlags.Allocated | ApplePartitionMapStatusFlags.InUse | ApplePartitionMapStatusFlags.Readable | ApplePartitionMapStatusFlags.Writable | ApplePartitionMapStatusFlags.OSSpecific1, partitionMap[2].Status);
         Assert.Equal(0u, partitionMap[2].BootCodeStartBlock);
         Assert.Equal(0u, partitionMap[2].BootCodeBlockCount);
         Assert.Equal(0u, partitionMap[2].BootCodeAddress);
@@ -876,7 +876,7 @@ public class HfsDiskTests
         Assert.Equal(136274u, partitionMap[3].PartitionBlockCount);
         Assert.Equal(0u, partitionMap[3].DataStartBlock);
         Assert.Equal(136274u, partitionMap[3].DataBlockCount);
-        Assert.Equal(ApplePartitionMapStatus.Valid | ApplePartitionMapStatus.Allocated | ApplePartitionMapStatus.InUse | ApplePartitionMapStatus.Readable | ApplePartitionMapStatus.Writable, partitionMap[3].StatusFlags);
+        Assert.Equal(ApplePartitionMapStatusFlags.Valid | ApplePartitionMapStatusFlags.Allocated | ApplePartitionMapStatusFlags.InUse | ApplePartitionMapStatusFlags.Readable | ApplePartitionMapStatusFlags.Writable, partitionMap[3].Status);
         Assert.Equal(0u, partitionMap[3].BootCodeStartBlock);
         Assert.Equal(0u, partitionMap[3].BootCodeBlockCount);
         Assert.Equal(0u, partitionMap[3].BootCodeAddress);
